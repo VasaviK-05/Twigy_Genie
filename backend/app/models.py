@@ -1,5 +1,8 @@
 
 from decimal import Decimal
+from datetime import datetime
+from uuid import UUID, uuid4
+from sqlalchemy import Uuid, TIMESTAMP, func
 
 from sqlalchemy import (
     String, Text, Float, Numeric, Integer, Boolean,
@@ -58,3 +61,35 @@ class Dish(Base):
         CheckConstraint("prep_minutes > 0"),
         CheckConstraint("rating BETWEEN 0 AND 5"),
     )
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid4
+    )
+    name: Mapped[str] = mapped_column(String)
+    email: Mapped[str] = mapped_column(String, unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String)
+
+    diet: Mapped[str] = mapped_column(String)
+    allergens: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    city: Mapped[str] = mapped_column(String)
+    address: Mapped[str] = mapped_column(Text)
+    lat: Mapped[float] = mapped_column(Float(53))
+    lng: Mapped[float] = mapped_column(Float(53))
+    location_is_estimated: Mapped[bool] = mapped_column(Boolean)
+    default_budget: Mapped[int | None] = mapped_column(Integer)
+
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True),
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("diet IN ('veg', 'jain', 'eggetarian', 'nonveg')"),
+        CheckConstraint("default_budget > 0"),
+        CheckConstraint("lat BETWEEN -90 AND 90"),
+        CheckConstraint("lng BETWEEN -180 AND 180"),
+    )
+
