@@ -41,3 +41,23 @@ class RegisterRequest(ProfileInput):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+class CatalogueFilters(BaseModel):
+    restaurant_name: str | None = None
+    dish_name: str | None = None
+    cuisine: str | None = None
+    diet: Diet | None = None
+
+    exclude_allergens: list[Allergen] = Field(
+        default_factory=list
+    )
+
+    max_price: int | None = Field(default=None, gt=0)
+    min_rating: float | None = Field(default=None, ge=0, le=5)
+
+    max_spice: int | None = Field(default=None, ge=0, le=5)
+    max_eta_minutes: int | None = Field(default=None, gt=0)
+
+
+class SearchRequest(CatalogueFilters):
+    sort_by: Literal["rating", "price", "eta"] = "rating"
+    limit: int = Field(default=10, ge=1, le=20)
