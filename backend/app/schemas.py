@@ -61,3 +61,21 @@ class CatalogueFilters(BaseModel):
 class SearchRequest(CatalogueFilters):
     sort_by: Literal["rating", "price", "eta"] = "rating"
     limit: int = Field(default=10, ge=1, le=20)
+class AddToCartRequest(BaseModel):
+    dish_id: str
+
+    quantity: int = Field(
+        default=1, ge=1, le=50, strict=True
+    )
+
+    hard_budget: int | None = Field(default=None, gt=0)
+
+    diet: Diet | None = None
+
+    exclude_allergens: list[Allergen] = Field(
+        default_factory=list
+    )
+
+
+class UpdateCartRequest(BaseModel):
+    quantity: int = Field(ge=0, le=50, strict=True)

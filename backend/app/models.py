@@ -92,4 +92,52 @@ class User(Base):
         CheckConstraint("lat BETWEEN -90 AND 90"),
         CheckConstraint("lng BETWEEN -180 AND 180"),
     )
+class Cart(Base):
+    __tablename__ = "carts"
 
+    id: Mapped[UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid4
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id"), unique=True
+    )
+
+    restaurant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("restaurants.id")
+    )
+
+    version: Mapped[int] = mapped_column(Integer, default=0)
+
+    hard_budget: Mapped[int | None] = mapped_column(Integer)
+
+    requested_diet: Mapped[str | None] = mapped_column(String)
+
+    excluded_allergens: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), default=list
+    )
+
+    __table_args__ = (
+        CheckConstraint("version >= 0"),
+        CheckConstraint("hard_budget > 0"),
+    )
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+
+    cart_id: Mapped[UUID] = mapped_column(
+        ForeignKey("carts.id", ondelete="CASCADE"),
+        primary_key=True
+    )
+
+    dish_id: Mapped[str] = mapped_column(
+        ForeignKey("dishes.id"),
+        primary_key=True
+    )
+
+    quantity: Mapped[int] = mapped_column(Integer)
+
+    __table_args__ = (
+        CheckConstraint("quantity BETWEEN 1 AND 50"),
+    )
