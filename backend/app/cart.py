@@ -55,7 +55,9 @@ def cart_summary(db, user, cart):
         "over_profile_budget": False,
         "eligible": False,
         "can_checkout": False,
-        "eta_minutes": None
+        "eta_minutes": None,
+        "max_eta_minutes": cart.max_eta_minutes if cart else None,
+        "over_eta_limit": False
     }
 
     if cart is None or cart.restaurant_id is None:
@@ -76,7 +78,8 @@ def cart_summary(db, user, cart):
         allowed = (
             dish.restaurant_id == cart.restaurant_id
             and dish_allowed(
-                user, dish,
+                user,
+                dish,
                 cart.requested_diet,
                 cart.excluded_allergens
             )
@@ -122,16 +125,25 @@ def cart_summary(db, user, cart):
 
     if restaurant and result["items"]:
         distance = calculate_distance(
-            user.lat, user.lng,
-            restaurant.lat, restaurant.lng
+            user.lat,
+            user.lng,
+            restaurant.lat,
+            restaurant.lng
         )
 
         result["eta_minutes"] = calculate_eta(
             distance, max_prep
         )
 
-    return result
+    if (
+        cart.max_eta_minutes is not None
+        and result["eta_minutes"] is not None
+        and result["eta_minutes"] > cart.max_eta_minutes
+    ):
+        result["over_eta_limit"] = True
+        result["can_checkout"] = False
 
+    return result
 
 def view_cart(db, user):
     cart = get_user_cart(db, user)
@@ -154,6 +166,15 @@ def validate_cart(state):
                 "code": "BUDGET_EXCEEDED",
                 "total": state["total"],
                 "budget": state["hard_budget"]
+            }
+        )
+    if state["over_eta_limit"]:
+        raise HTTPException(
+            409,
+            detail={
+                "code": "ETA_LIMIT_EXCEEDED",
+                "eta": state["eta_minutes"],
+                "limit": state["max_eta_minutes"]
             }
         )
 def add_to_cart(db, user, data):
@@ -210,7 +231,12 @@ def add_to_cart(db, user, data):
             if cart.hard_budget is None
             else min(cart.hard_budget, data.hard_budget)
         )
-
+    if data.max_eta_minutes is not None:
+        cart.max_eta_minutes = (
+            data.max_eta_minutes
+            if cart.max_eta_minutes is None
+            else min(cart.max_eta_minutes, data.max_eta_minutes)
+        )
     if not dish_allowed(
         user, dish,
         cart.requested_diet,
@@ -254,6 +280,7 @@ def reset_cart(cart):
     cart.hard_budget = None
     cart.requested_diet = None
     cart.excluded_allergens = []
+    cart.max_eta_minutes = None
 
 
 def update_cart(db, user, dish_id, quantity):

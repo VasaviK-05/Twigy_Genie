@@ -1,5 +1,6 @@
 
 from typing import Literal
+from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
@@ -50,6 +51,7 @@ class CatalogueFilters(BaseModel):
     exclude_allergens: list[Allergen] = Field(
         default_factory=list
     )
+    min_spice: int | None = Field(default=None, ge=0, le=5)
 
     max_price: int | None = Field(default=None, gt=0)
     min_rating: float | None = Field(default=None, ge=0, le=5)
@@ -75,7 +77,20 @@ class AddToCartRequest(BaseModel):
     exclude_allergens: list[Allergen] = Field(
         default_factory=list
     )
+    max_eta_minutes: int | None = Field(default=None, gt=0)
 
 
 class UpdateCartRequest(BaseModel):
     quantity: int = Field(ge=0, le=50, strict=True)
+
+
+class PlaceOrderRequest(BaseModel):
+    confirmation_id: UUID
+
+    approve_over_budget: bool = Field(
+        default=False, strict=True
+    )
+
+    confirm_high_value: bool = Field(
+        default=False, strict=True
+    )

@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
+from sqlalchemy.dialects.postgresql import JSONB
 
 
 class Restaurant(Base):
@@ -111,6 +112,8 @@ class Cart(Base):
 
     hard_budget: Mapped[int | None] = mapped_column(Integer)
 
+    max_eta_minutes: Mapped[int | None] = mapped_column(Integer)
+
     requested_diet: Mapped[str | None] = mapped_column(String)
 
     excluded_allergens: Mapped[list[str]] = mapped_column(
@@ -120,6 +123,7 @@ class Cart(Base):
     __table_args__ = (
         CheckConstraint("version >= 0"),
         CheckConstraint("hard_budget > 0"),
+        CheckConstraint("max_eta_minutes > 0"),
     )
 
 
@@ -140,4 +144,114 @@ class CartItem(Base):
 
     __table_args__ = (
         CheckConstraint("quantity BETWEEN 1 AND 50"),
+    )
+max_eta_minutes: Mapped[int | None] = mapped_column(Integer)
+class OrderPreview(Base):
+    __tablename__ = "order_previews"
+
+    confirmation_id: Mapped[UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid4
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id"), index=True
+    )
+
+    cart_id: Mapped[UUID] = mapped_column(
+        ForeignKey("carts.id")
+    )
+
+    cart_version: Mapped[int] = mapped_column(Integer)
+
+    total_price: Mapped[int] = mapped_column(Integer)
+
+    snapshot: Mapped[dict] = mapped_column(JSONB)
+
+    expires_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True)
+    )
+
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True)
+    )
+
+    first_confirmed_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True)
+    )
+
+    high_value_ack_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True)
+    )
+
+    __table_args__ = (
+        CheckConstraint("total_price > 0"),
+    )
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid, primary_key=True, default=uuid4
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id"), index=True
+    )
+
+    restaurant_id: Mapped[str] = mapped_column(
+        ForeignKey("restaurants.id")
+    )
+
+    confirmation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("order_previews.confirmation_id"),
+        unique=True
+    )
+
+    total_price: Mapped[int] = mapped_column(Integer)
+
+    status: Mapped[str] = mapped_column(String)
+
+    delivery_address: Mapped[str] = mapped_column(Text)
+
+    eta_minutes: Mapped[int] = mapped_column(Integer)
+
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+    next_transition_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True)
+    )
+
+    __table_args__ = (
+        CheckConstraint("total_price > 0"),
+        CheckConstraint("eta_minutes > 0"),
+        CheckConstraint(
+            "status IN ('PLACED', 'ACCEPTED', 'PREPARING', "
+            "'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')"
+        ),
+    )
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    order_id: Mapped[UUID] = mapped_column(
+        ForeignKey("orders.id"), primary_key=True
+    )
+
+    dish_id: Mapped[str] = mapped_column(
+        ForeignKey("dishes.id"), primary_key=True
+    )
+
+    dish_name: Mapped[str] = mapped_column(String)
+
+    quantity: Mapped[int] = mapped_column(Integer)
+
+    unit_price: Mapped[int] = mapped_column(Integer)
+
+    __table_args__ = (
+        CheckConstraint("quantity > 0"),
+        CheckConstraint("unit_price > 0"),
     )

@@ -113,6 +113,9 @@ def matching_rows(db, user, filters, restaurant_id=None):
         if filters.max_spice is not None:
             if dish.spice_level > filters.max_spice:
                 continue
+        if filters.min_spice is not None:
+            if dish.spice_level < filters.min_spice:
+                continue
 
         distance = calculate_distance(
             user.lat, user.lng,
