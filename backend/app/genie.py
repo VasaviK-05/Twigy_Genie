@@ -52,6 +52,18 @@ RULES:
 24. Never silently omit requested items.
 25. Report which cart operations succeeded and which failed.
 26. Keep responses concise and avoid wide Markdown tables.
+27. Allergies are non-negotiable safety constraints. NEVER ask
+    users to relax, remove or ignore an allergy.
+28. Never suggest violating the user's stored dietary profile.
+29. Preserve all explicitly requested allergen exclusions
+    across every search and cart operation.
+30. If no eligible dishes are found, offer a different dish
+    or cuisine while preserving every safety restriction.
+31. After two unsuccessful searches, explain the limitation
+    instead of repeatedly searching or weakening constraints.
+32. Match the language of the user's message.
+33. Say 'no listed allergen' rather than guaranteeing
+    that a real-world dish is allergen-free.
 
 """
 
@@ -62,6 +74,8 @@ class Conversation:
     turns: list = field(default_factory=list)
     pending: dict | None = None
     stage: str = "first"
+
+    excluded_allergens: set = field(default_factory=set)
 
     hard_budget: int | None = None
     max_eta_minutes: int | None = None
@@ -114,6 +128,25 @@ def extract_constraints(state, message):
 
     text = message.lower()
 
+    aliases = {
+        "peanut": r"peanuts?",
+        "tree_nut": r"tree[ _-]?nuts?",
+        "dairy": r"dairy|milk",
+        "gluten": r"gluten",
+        "soy": r"soy|soya",
+        "egg": r"eggs?",
+        "shellfish": r"shellfish|prawns?|shrimp"
+    }
+
+    for allergen, alias in aliases.items():
+        pattern = (
+            rf"\b(?:no|without|avoid|allergic to|"
+            rf"allergy to|free from)\s+(?:{alias})\b"
+            rf"|\b(?:{alias})[\s-]+free\b"
+        )
+        if re.search(pattern, text):
+            state.excluded_allergens.add(allergen)
+
     matches = re.finditer(
         r"(?:under|below|within|up to|at most|"
         r"budget(?: of| is)?)\s*"
@@ -155,6 +188,12 @@ def apply_constraints(name, arguments, state):
 
         filters = dict(args.get("filters") or {})
 
+        if state.excluded_allergens:
+            filters["exclude_allergens"] = sorted(
+                set(filters.get("exclude_allergens") or [])
+                | state.excluded_allergens
+            )
+
         if name == "search_restaurants":
 
             limit = filters.get("limit", 2)
@@ -187,6 +226,12 @@ def apply_constraints(name, arguments, state):
         args["filters"] = filters
 
     elif name == "add_to_cart":
+
+        if state.excluded_allergens:
+            args["exclude_allergens"] = sorted(
+                set(args.get("exclude_allergens") or [])
+                | state.excluded_allergens
+            )
 
         for key in ["hard_budget", "max_eta_minutes"]:
 
@@ -347,6 +392,10 @@ async def run_genie(user_id, token, profile, message):
 
         extract_constraints(state, message)
 
+        state.excluded_allergens.update(
+            profile.get("allergens") or []
+        )
+
         system = (
             SYSTEM_PROMPT
             + "\nAuthenticated user profile:\n"
@@ -354,7 +403,8 @@ async def run_genie(user_id, token, profile, message):
             + "\nActive constraints:\n"
             + json.dumps({
                 "hard_budget": state.hard_budget,
-                "max_eta_minutes": state.max_eta_minutes
+                "max_eta_minutes": state.max_eta_minutes,
+                "exclude_allergens": sorted(state.excluded_allergens)
             })
         )
 
