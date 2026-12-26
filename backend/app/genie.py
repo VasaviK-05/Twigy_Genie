@@ -358,6 +358,7 @@ async def run_genie(user_id, token, profile, message):
     started = time.perf_counter()
 
     trace = []
+    catalogue_match_counts = []
 
     usage = {
         "prompt_tokens": 0,
@@ -606,6 +607,17 @@ async def run_genie(user_id, token, profile, message):
                                 "Invalid tool arguments."
                             )
 
+                        if (
+                            name in {"search_restaurants", "get_menu"}
+                            and tool_result.get("ok")
+                        ):
+                            total = (
+                                tool_result.get("data") or {}
+                            ).get("total_matches")
+
+                            if type(total) is int:
+                                catalogue_match_counts.append(total)
+
                         trace.append({
                             "tool": name,
                             "arguments": compact_result(arguments),
@@ -628,6 +640,19 @@ async def run_genie(user_id, token, profile, message):
 
                         return finish(
                             preview_text(state.pending)
+                        )
+
+                    if (
+                        catalogue_match_counts
+                        and len(catalogue_match_counts) == len(trace)
+                        and all(n == 0 for n in catalogue_match_counts)
+                    ):
+                        return finish(
+                            "I couldn't find matching options that meet "
+                            "your current dietary, allergy, budget and "
+                            "delivery restrictions. Would you like me "
+                            "to search for a different dish or cuisine "
+                            "while keeping these restrictions?"
                         )
 
                     if len(trace) >= MAX_TOOL_CALLS:
