@@ -36,6 +36,8 @@ async def chat_completion(
         payload["tools"] = tools
         payload["tool_choice"] = tool_choice
 
+    print("LLM REQUEST STARTED", flush=True)
+
     async with httpx.AsyncClient(timeout=60) as client:
 
         response = await client.post(
@@ -45,6 +47,12 @@ async def chat_completion(
                 "Content-Type": "application/json"
             },
             json=payload
+        )
+
+        print(
+            "LLM HTTP STATUS:",
+            response.status_code,
+            flush=True
         )
 
         if response.status_code == 429:

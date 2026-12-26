@@ -8,10 +8,15 @@ from mcp.client.streamable_http import streamable_http_client
 
 load_dotenv()
 
-MCP_URL = os.getenv(
-    "MCP_URL",
-    "http://127.0.0.1:8000/mcp"
-)
+if os.getenv("RENDER") == "true":
+    MCP_URL = (
+        f"http://127.0.0.1:{os.getenv('PORT', '10000')}/mcp"
+    )
+else:
+    MCP_URL = (
+        os.getenv("MCP_URL")
+        or "http://127.0.0.1:8000/mcp"
+    ).strip()
 
 GENIE_TOOLS = {
     "search_restaurants",
@@ -88,7 +93,18 @@ SEARCH_PROPERTIES = {
 @asynccontextmanager
 async def connect_mcp(token):
 
+    target = httpx.URL(MCP_URL)
+    local = target.host in {"127.0.0.1", "localhost", "::1"}
+
+    print(
+        "MCP CONNECT:",
+        target.host,
+        target.port,
+        flush=True
+    )
+
     async with httpx.AsyncClient(
+        trust_env=not local,
         headers={"Authorization": f"Bearer {token}"},
         timeout=30
     ) as http:
@@ -101,6 +117,7 @@ async def connect_mcp(token):
             async with ClientSession(read, write) as session:
 
                 await session.initialize()
+                print("MCP INITIALIZED", flush=True)
 
                 yield session
 
