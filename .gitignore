@@ -19,3 +19,11 @@ data/
 
 # macOS
 .DS_Store
+cat >> .gitignore <<'EOF'
+
+# Frontend generated files
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+EOF

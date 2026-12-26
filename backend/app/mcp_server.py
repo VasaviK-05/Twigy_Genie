@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlparse
 import json
 import logging
 
@@ -10,6 +11,7 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.auth.middleware.auth_context import get_access_token
@@ -70,10 +72,13 @@ class TwiggyTokenVerifier(TokenVerifier):
         )
 
 
-BASE_URL = os.getenv(
-    "PUBLIC_BASE_URL",
-    "http://localhost:8000"
+BASE_URL = (
+    os.getenv("PUBLIC_BASE_URL")
+    or os.getenv("RENDER_EXTERNAL_URL")
+    or "http://localhost:8000"
 ).rstrip("/")
+
+PUBLIC_HOST = urlparse(BASE_URL).hostname
 
 
 mcp = FastMCP(
@@ -86,6 +91,24 @@ mcp = FastMCP(
     ),
     stateless_http=True,
     json_response=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "localhost",
+            "localhost:*",
+            "127.0.0.1",
+            "127.0.0.1:*",
+            PUBLIC_HOST,
+            f"{PUBLIC_HOST}:*"
+        ],
+        allowed_origins=[
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            BASE_URL
+        ]
+    ),
     token_verifier=TwiggyTokenVerifier(),
     auth=AuthSettings(
         issuer_url=AnyHttpUrl(BASE_URL),
